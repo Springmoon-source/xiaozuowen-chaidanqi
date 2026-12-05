@@ -79,6 +79,12 @@ document.getElementById("dehydrate").onclick=()=>{
     `<div class="card"><h2>脱水后：只剩事实骨架</h2><ul>${last.facts.map(x=>`<li>${x.s}</li>`).join("")}</ul>
      <p>已折叠情绪话术 ${last.emotions.length} 处、单方推测 ${last.guesses.length} 处。</p></div>`;
 };
+const demoStep = new URLSearchParams(location.search).get("demo");
+if(demoStep){
+  document.getElementById("input").value = SAMPLE;
+  if(demoStep==="analyze"||demoStep==="dehydrate") analyze();
+  if(demoStep==="dehydrate") document.getElementById("dehydrate").click();
+}
 document.getElementById("copy").onclick=async()=>{
   if(!last) analyze(); if(!last) return;
   const t = "先不站队。能核查的是：" + last.facts.map(x=>x.s).join("") +
