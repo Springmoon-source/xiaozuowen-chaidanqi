@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>小作文拆弹器</title>
+<style>
+  :root{--ink:#1f2328;--paper:#f7f3ea;--red:#b3402e;--blue:#2e5f8a;--amber:#a8741a;--line:#d8d0bf}
+  *{box-sizing:border-box} body{margin:0;background:var(--paper);color:var(--ink);font-family:"PingFang SC","Microsoft YaHei",sans-serif}
+  header{max-width:960px;margin:0 auto;padding:40px 20px 8px}
+  h1{font-size:34px;margin:0 0 8px} .sub{color:#5a5546;line-height:1.7}
+  main{max-width:960px;margin:0 auto;padding:16px 20px 60px}
+  textarea{width:100%;min-height:150px;padding:14px;border:1px solid var(--line);border-radius:10px;font-size:15px;line-height:1.8;background:#fffdf7}
+  .row{display:flex;gap:10px;flex-wrap:wrap;margin:14px 0}
+  button{border:1px solid var(--ink);background:var(--ink);color:#fff;padding:10px 18px;border-radius:999px;cursor:pointer;font-size:14px}
+  button.ghost{background:transparent;color:var(--ink)}
+  .card{background:#fffdf7;border:1px solid var(--line);border-radius:14px;padding:18px 20px;margin:14px 0;line-height:1.9}
+  .card h2{font-size:17px;margin:0 0 8px}
+  .fact{background:#dbe9f5;border-radius:4px;padding:1px 2px}
+  .guess{background:#f6e7c3;border-radius:4px;padding:1px 2px}
+  .emotion{background:#f3d2cb;border-radius:4px;padding:1px 2px;text-decoration:line-through}
+  .legend span{margin-right:16px;font-size:13px;color:#5a5546}
+  ul{margin:6px 0;padding-left:20px} .tag{display:inline-block;border:1px solid var(--line);border-radius:999px;padding:2px 10px;margin:2px 4px 2px 0;font-size:13px}
+</style>
+</head>
+<body>
+<header>
+  <h1>小作文拆弹器</h1>
+  <p class="sub">把争议长文拆成事实骨架、时间线、证据链和待核查问题。先看清，再决定是否站队。不做网络法官，不判断真假。</p>
+</header>
+<main>
+  <textarea id="input" placeholder="粘贴一篇争议长文，或点「载入虚构样本」试一下"></textarea>
+  <div class="row">
+    <button id="sample" class="ghost">载入虚构样本</button>
+    <button id="analyze">开始拆弹</button>
+    <button id="dehydrate" class="ghost">一键脱水</button>
+    <button id="copy" class="ghost">复制理性回复</button>
+  </div>
+  <p class="legend"><span>■ 蓝：可核查陈述</span><span>■ 黄：单方推测</span><span>■ 红：情绪话术 / 逻辑跳跃</span></p>
+  <div id="out"></div>
+</main>
+<script>
+const SAMPLE = "3月2日我入职这家公司，合同写明试用期三个月。4月15日主管口头通知我转正答辩提前，我当时没有录音。他肯定是早就想把我赶走，不然为什么偏偏这个时候改规则？这种公司简直没救了，大家千万别来。5月6日我收到解除通知，理由是考核不通过。我怀疑考核表是事后补的，因为我从没见过签字版。";
+const EMOTION = ["肯定","简直","千万别","没救","无耻","恶心","活该","必然","绝对","所有人","从来","每次都"];
+const GUESS = ["怀疑","可能","也许","大概","我觉得","应该是","估计","猜测"];
+const EVIDENCE = ["合同","录音","截图","聊天记录","通知","签字","发票","订单","监控","邮件","证明"];
+function splitSentences(t){return t.split(/(?<=[。！？!?；;])/).map(s=>s.trim()).filter(Boolean)}
+function classify(s){
+  if(EMOTION.some(w=>s.includes(w))) return "emotion";
+  if(GUESS.some(w=>s.includes(w))) return "guess";
+  return "fact";
+}
+function dates(t){return [...t.matchAll(/\d{1,2}月\d{1,2}日|\d{4}年\d{1,2}月\d{1,2}日/g)].map(m=>m[0])}
+let last = null;
+function analyze(){
+  const text = document.getElementById("input").value.trim();
+  if(!text){alert("先粘贴文本或载入样本");return}
+  const sents = splitSentences(text).map(s=>({s,k:classify(s)}));
+  const facts = sents.filter(x=>x.k==="fact"), guesses = sents.filter(x=>x.k==="guess"), emotions = sents.filter(x=>x.k==="emotion");
+  const ev = EVIDENCE.filter(w=>text.includes(w));
+  const tl = dates(text);
+  last = {sents,facts,guesses,emotions,ev,tl};
+  document.getElementById("out").innerHTML = `
+    <div class="card"><h2>原文三色高亮</h2><p>${sents.map(x=>`<span class="${x.k}">${x.s}</span>`).join("")}</p></div>
+    <div class="card"><h2>事实骨架（已提供佐证 / 可核查陈述）</h2><ul>${facts.map(x=>`<li>${x.s}</li>`).join("")||"<li>未识别到</li>"}</ul></div>
+    <div class="card"><h2>时间线</h2><p>${tl.length?tl.map(d=>`<span class="tag">${d}</span>`).join(" → "):"未识别到明确日期，缺失关键上下文"}</p></div>
+    <div class="card"><h2>证据链</h2><p>${ev.length?ev.map(w=>`<span class="tag">提到：${w}</span>`).join(""):"未提到任何证据材料"}</p>
+    <p>单方推测 ${guesses.length} 处，情绪话术 ${emotions.length} 处。以上只标注信息结构，不判断真假。</p></div>
+    <div class="card"><h2>灵魂三问</h2><ul>
+      <li>核心指控里，哪几句有可核查的佐证？</li>
+      <li>时间线上有没有对不上的地方？</li>
+      <li>对方如果回应，最可能补哪块缺失拼图？</li></ul></div>`;
+}
+document.getElementById("sample").onclick=()=>{document.getElementById("input").value=SAMPLE};
+document.getElementById("analyze").onclick=analyze;
+document.getElementById("dehydrate").onclick=()=>{
+  if(!last) analyze(); if(!last) return;
+  document.getElementById("out").innerHTML =
+    `<div class="card"><h2>脱水后：只剩事实骨架</h2><ul>${last.facts.map(x=>`<li>${x.s}</li>`).join("")}</ul>
+     <p>已折叠情绪话术 ${last.emotions.length} 处、单方推测 ${last.guesses.length} 处。</p></div>`;
+};
+document.getElementById("copy").onclick=async()=>{
+  if(!last) analyze(); if(!last) return;
+  const t = "先不站队。能核查的是：" + last.facts.map(x=>x.s).join("") +
+    " 还缺：对方回应、关键证据原件、完整时间线。等这些补齐再判断。";
+  await navigator.clipboard.writeText(t); alert("理性回复已复制");
+};
+</script>
+</body>
+</html>
