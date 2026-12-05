@@ -12,6 +12,11 @@
 - 时间线抽取、证据链识别、灵魂三问
 - 一键复制理性回复
 
+## 知乎开放能力接入（S3 技术指南）
+- 知乎搜索：`GET https://developer.zhihu.com/api/v1/content/zhihu_search?Query=...&Count=10`
+- 知乎热榜：`GET https://developer.zhihu.com/api/v1/content/hot_list?Limit=10`
+- 鉴权：`Authorization: Bearer <Access Secret>` + `X-Request-Timestamp`；Access Secret 在 developer.zhihu.com 个人中心创建，页面本地填入，不写入代码仓库。
+
 ## 文档
 产品说明计划书见 `PRODUCT-PLAN.md`，演示视频见 `demo.mp4`。
 

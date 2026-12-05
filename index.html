@@ -38,6 +38,17 @@
   </div>
   <p class="legend"><span>■ 蓝：可核查陈述</span><span>■ 黄：单方推测</span><span>■ 红：情绪话术 / 逻辑跳跃</span></p>
   <div id="out"></div>
+  <div class="card">
+    <h2>知乎核查（按 S3 技术指南接入）</h2>
+    <p>调用知乎数据开放平台「知乎搜索」与「知乎热榜」接口做交叉核查。Access Secret 在 developer.zhihu.com 个人中心创建，只保存在本机浏览器，不上传、不写入代码。</p>
+    <div class="row">
+      <input id="secret" type="password" placeholder="Access Secret" style="flex:1;min-width:200px;padding:10px;border:1px solid var(--line);border-radius:999px">
+      <input id="kw" placeholder="核查关键词" style="flex:1;min-width:160px;padding:10px;border:1px solid var(--line);border-radius:999px">
+      <button id="zhsearch" class="ghost">知乎搜索核查</button>
+      <button id="hot" class="ghost">看知乎热榜</button>
+    </div>
+    <div id="zhout"></div>
+  </div>
 </main>
 <script>
 const SAMPLE = "3月2日我入职这家公司，合同写明试用期三个月。4月15日主管口头通知我转正答辩提前，我当时没有录音。他肯定是早就想把我赶走，不然为什么偏偏这个时候改规则？这种公司简直没救了，大家千万别来。5月6日我收到解除通知，理由是考核不通过。我怀疑考核表是事后补的，因为我从没见过签字版。";
@@ -90,6 +101,39 @@ document.getElementById("copy").onclick=async()=>{
   const t = "先不站队。能核查的是：" + last.facts.map(x=>x.s).join("") +
     " 还缺：对方回应、关键证据原件、完整时间线。等这些补齐再判断。";
   await navigator.clipboard.writeText(t); alert("理性回复已复制");
+};
+
+async function zhihuApi(path){
+  const secret=document.getElementById("secret").value.trim();
+  if(!secret){alert("先填 Access Secret（developer.zhihu.com 个人中心创建）");return null}
+  sessionStorage.setItem("zh_secret",secret);
+  const r=await fetch("https://developer.zhihu.com"+path,{headers:{
+    "Authorization":"Bearer "+secret,
+    "X-Request-Timestamp":String(Math.floor(Date.now()/1000)),
+    "Content-Type":"application/json"}});
+  return r.json();
+}
+function renderList(data){
+  const items=(data&&data.Data&&(data.Data.Items||data.Data.List||data.Data))||[];
+  if(!Array.isArray(items)||!items.length) return "<p>接口已调用，未返回条目："+JSON.stringify(data).slice(0,300)+"</p>";
+  return "<ul>"+items.slice(0,10).map(x=>{
+    const title=x.Title||x.title||x.Name||"无标题";
+    const url=x.Url||x.URL||x.Link||x.url||"#";
+    const desc=x.Summary||x.Abstract||x.Description||"";
+    return `<li><a href="${url}" target="_blank" rel="noopener">${title}</a> ${desc}</li>`;
+  }).join("")+"</ul>";
+}
+document.getElementById("secret").value=sessionStorage.getItem("zh_secret")||"";
+document.getElementById("zhsearch").onclick=async()=>{
+  const kw=document.getElementById("kw").value.trim()||"劳动法 试用期 解除劳动合同";
+  document.getElementById("zhout").innerHTML="<p>调用知乎搜索中…</p>";
+  try{const d=await zhihuApi("/api/v1/content/zhihu_search?Query="+encodeURIComponent(kw)+"&Count=10");
+  if(d)document.getElementById("zhout").innerHTML=renderList(d);}catch(e){document.getElementById("zhout").innerHTML="<p>调用失败："+e.message+"</p>"}
+};
+document.getElementById("hot").onclick=async()=>{
+  document.getElementById("zhout").innerHTML="<p>调用知乎热榜中…</p>";
+  try{const d=await zhihuApi("/api/v1/content/hot_list?Limit=10");
+  if(d)document.getElementById("zhout").innerHTML=renderList(d);}catch(e){document.getElementById("zhout").innerHTML="<p>调用失败："+e.message+"</p>"}
 };
 </script>
 </body>
